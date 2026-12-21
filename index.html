@@ -1,0 +1,143 @@
+
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>VideoMaker AI</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;background:#10121b;color:white;font-family:Arial}
+header{padding:20px;background:#191d2b}
+h2{color:#9180ff;margin:0}
+main{padding:16px}
+button{background:#7865ed;color:white;border:0;padding:12px;border-radius:9px;font-weight:bold}
+input[type=file]{display:none}
+video{width:100%;max-height:230px;background:#000;border-radius:12px}
+.panel{background:#202538;padding:15px;border-radius:12px;margin:15px 0}
+input[type=range]{width:100%;accent-color:#9180ff}
+.time{display:flex;justify-content:space-between;color:#bbb;font-size:13px}
+.item{padding:10px;border-bottom:1px solid #444}
+</style>
+</head>
+<body>
+<header>
+<h2>🎬 VideoMaker AI</h2>
+<p>Kendi video stüdyon</p>
+</header>
+<main>
+<div class="panel">
+<h3>Video önizleme</h3>
+<video id="video" controls playsinline></video>
+</div>
+
+<button onclick="document.getElementById('files').click()">
++ Video ekle
+</button>
+<input id="files" type="file" accept="video/*" multiple>
+
+<div class="panel">
+<h3>✂️ Video kesme</h3>
+<p>Başlangıç noktası</p>
+<input id="start" type="range" min="0" max="100" value="0">
+<p>Bitiş noktası</p>
+<input id="end" type="range" min="0" max="100" value="100">
+<div class="time">
+<span id="startTime">00:00</span>
+<span id="endTime">00:00</span>
+</div>
+<button onclick="previewCut()">Kesilecek bölümü izle</button>
+</div>
+
+<div class="panel">
+<h3>📁 Video listesi</h3>
+<div id="list">Henüz video eklenmedi.</div>
+</div>
+
+<script>
+const video=document.getElementById('video');
+const files=document.getElementById('files');
+const start=document.getElementById('start');
+const end=document.getElementById('end');
+let clips=[];
+let current=0;
+let cutStart=0;
+let cutEnd=0;
+
+function format(t){
+if(!Number.isFinite(t))return "00:00";
+return Math.floor(t/60).toString().padStart(2,'0')+
+":"+Math.floor(t%60).toString().padStart(2,'0');
+}
+
+files.onchange=()=>{
+clips.forEach(c=>URL.revokeObjectURL(c.url));
+clips=Array.from(files.files).map(f=>({
+name:f.name,url:URL.createObjectURL(f)
+}));
+current=0;
+showList();
+loadVideo();
+};
+
+function showList(){
+document.getElementById('list').innerHTML=
+clips.map((c,i)=>`<div class="item">
+${i+1}. ${c.name}
+<button onclick="selectVideo(${i})">Aç</button>
+</div>`).join('');
+}
+
+function selectVideo(i){
+current=i;
+loadVideo();
+}
+
+function loadVideo(){
+if(!clips.length)return;
+video.src=clips[current].url;
+video.load();
+}
+
+video.onloadedmetadata=()=>{
+start.max=video.duration;
+end.max=video.duration;
+start.value=0;
+end.value=video.duration;
+updateTimes();
+};
+
+function updateTimes(){
+cutStart=Number(start.value);
+cutEnd=Number(end.value);
+document.getElementById('startTime').textContent=format(cutStart);
+document.getElementById('endTime').textContent=format(cutEnd);
+}
+
+start.oninput=()=>{
+if(Number(start.value)>=Number(end.value))
+start.value=Math.max(0,Number(end.value)-0.1);
+updateTimes();
+};
+
+end.oninput=()=>{
+if(Number(end.value)<=Number(start.value))
+end.value=Math.min(video.duration,Number(start.value)+0.1);
+updateTimes();
+};
+
+function previewCut(){
+if(!video.duration)return;
+video.currentTime=cutStart;
+video.play();
+}
+
+video.ontimeupdate=()=>{
+if(video.currentTime>=cutEnd && !video.paused){
+video.pause();
+}
+};
+</script>
+</main>
+</body>
+</html>
